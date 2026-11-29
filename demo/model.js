@@ -16,7 +16,9 @@
  *   source/Clock.cpp      the part that runs with the unit declared (the
  *                         harness's and this page's case): origin + offset in
  *                         double, a jump of one nominal frame on a backward or
- *                         over-long delta. The unit vote never runs here.
+ *                         over-long delta, an instant drawn again (a host
+ *                         time moved by under 0.5 ms) moving nothing for up
+ *                         to 8 draws. The unit vote never runs here.
  *   Frame.cpp             the CPU half of ProcessOpenGL (frame::Make, which
  *                         Colourunder.cpp turns into uniforms and the OpenFX
  *                         build renders from): the settings, the
@@ -364,9 +366,16 @@ export const controls = {
 
 export const kMaxFrameSeconds = 0.5;
 export const kNominalFrameSeconds = 1.0 / 60.0;
+export const kRepeatSeconds = 0.0005;
+export const kMaxRepeats = 8;
 
 export class Clock {
-  constructor() { this.reset(); }
+  constructor() {
+    // Not reset(): Clock::Reset keeps the last host time and the repeat run.
+    this.lastRawTime = -1.0;
+    this.repeatRun = 0;
+    this.reset();
+  }
 
   reset() {
     this.started = false;
@@ -379,6 +388,17 @@ export class Clock {
 
   update(hostTime) {
     this.jumped = false;
+    // The same instant drawn again: nothing moves, for up to kMaxRepeats in
+    // a row; past that the host clock has stopped and every draw counts.
+    if (hostTime >= 0.0 && this.lastRawTime >= 0.0) {
+      const moved = (hostTime - this.lastRawTime) * 1.0;
+      if (moved >= 0.0 && moved < kRepeatSeconds) {
+        if (++this.repeatRun <= kMaxRepeats) return;
+      } else {
+        this.repeatRun = 0;
+      }
+    }
+    if (hostTime >= 0.0) this.lastRawTime = hostTime;
     const scaled = hostTime * 1.0;
     if (!this.started) {
       this.started = true;

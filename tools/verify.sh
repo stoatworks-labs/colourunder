@@ -45,11 +45,22 @@
 #                   --cpu         the OpenFX build's CPU passes give the GPU's
 #                                 picture per pixel, and a control that must
 #                                 differ does
+#                   --glstate     the host's GL state comes back as it was
+#                                 handed over, and none of it reaches the
+#                                 picture
 #                 and again on Apple's SOFTWARE renderer (CI's), which is not
 #                 bit-repeatable (CUTEST_RENDERER=software).
+#   host          what Resolume does that the physics' synthetic clock does
+#                 not: --construct (the first constructor takes microseconds
+#                 and touches no disk), --clock (milliseconds, the unit left
+#                 to the vote, each instant drawn three times: a repeat moves
+#                 nothing, no step is taken across the two clocks).
 #   pipe          the fleet's frame contract, plus what a closed stdout (exit
 #                 1, not SIGPIPE's 141), an unknown cue, a stepped option, a
-#                 stepped boolean, a stepped integer and a ramped slider do.
+#                 stepped boolean, a stepped integer and a ramped slider do;
+#                 and every frame drawn three times at the same host time
+#                 (--repeat 3, Resolume's preview, output and thumbnails) is
+#                 the once-drawn stream byte for byte.
 #   sweep         does every control change the picture (the mean of 60 frames,
 #                 90 for Tracking). A GLSL uniform whose name does not
 #                 match the C++ is ignored without a word.
@@ -205,7 +216,7 @@ rm -rf "$dir"
 
 for size in 320x180 960x540 1280x720; do
 	step "physics at $size"
-	for check in chroma delay switch pal doc generation tracking resize negative cpu; do
+	for check in chroma delay switch pal doc generation tracking resize negative cpu glstate; do
 		if out=$("$CUTEST" --$check --size $size 2>&1); then
 			pass "cutest --$check: $( printf '%s\n' "$out" | grep -v '^$' | tail -1 )"
 		else
@@ -220,7 +231,7 @@ done
 # resize check failed CI by one ulp), so a check that asserts exactness on this
 # Mac's GPU is found here before CI finds it.
 step "physics at 320x180 on the software renderer (CI's)"
-for check in chroma delay switch pal doc generation tracking resize negative cpu; do
+for check in chroma delay switch pal doc generation tracking resize negative cpu glstate; do
 	if out=$(CUTEST_RENDERER=software "$CUTEST" --$check --size 320x180 2>&1); then
 		pass "cutest --$check (software): $( printf '%s\n' "$out" | grep -v '^$' | tail -1 )"
 	else
@@ -236,6 +247,18 @@ else
 	fail "cutest --names --model"
 	printf '%s\n' "$out" | sed 's/^/      /'
 fi
+
+# What Resolume does that the physics' synthetic clock does not. --construct
+# runs alone: it measures its process's FIRST constructor.
+step "host"
+for check in construct clock; do
+	if out=$("$CUTEST" --$check 2>&1); then
+		pass "cutest --$check: $( printf '%s\n' "$out" | grep -v '^$' | tail -1 )"
+	else
+		fail "cutest --$check"
+		printf '%s\n' "$out" | sed 's/^/      /'
+	fi
+done
 
 #---------------------------------------------------------------------------
 # --pipe, in the fleet's frame format. Two and a half frames in must be exactly
@@ -334,6 +357,18 @@ else
 	fail "a slider cue did not ramp"
 fi
 rm -f "$out.a" "$out.b"
+# Resolume draws each instant two or more times (the output, the preview,
+# thumbnails) with SetTime repeating the same time. Every frame drawn three
+# times must be the once-drawn stream, byte for byte: a repeat moves nothing.
+python3 -c "import sys; sys.stdout.buffer.write(bytes((i * 37 + (i >> 8) * 11) % 256 for i in range($W * $H * 4 * 30)))" > "$raw"
+"$CUTEST" --pipe --size ${W}x${H} --set "Wear=1" --set "Tracking=0.5" --set "Generation=2" < "$raw" > "$out" 2>/dev/null
+"$CUTEST" --pipe --size ${W}x${H} --set "Wear=1" --set "Tracking=0.5" --set "Generation=2" --repeat 3 < "$raw" > "$out.a" 2>/dev/null
+if [ -s "$out" ] && cmp -s "$out" "$out.a"; then
+	pass "every frame drawn three times at the same host time is the once-drawn stream, byte for byte (--repeat 3, 30 frames)"
+else
+	fail "drawing each frame three times (--repeat 3) changed the stream"
+fi
+rm -f "$out.a"
 rm -f "$raw" "$cues" "$out"
 
 step "sweep"
@@ -497,6 +532,22 @@ if [ "$(uname)" = "Darwin" ]; then
 			rm -rf "$out"
 		fi
 	fi
+fi
+
+# ---------------------------------------------------------------------------
+# Arena presets: the XML compiled into the plugin (presets/arena/**.xml) must be
+# what presets/arena.json says, built by the fleet kit in
+# stoatworks-backend/resolume-presets. The kit lives outside this repo, so a
+# machine without the backend checkout skips the check.
+# ---------------------------------------------------------------------------
+step "Arena presets"
+KIT="${ARENA_PRESETS_KIT:-$HOME/Projects/infrastructure/stoatworks-backend/resolume-presets/arena_presets.py}"
+if [[ ! -f "$KIT" ]]; then
+	printf '   skipped: no kit at %s -- presets/arena/**.xml is UNCHECKED\n' "$KIT"
+elif python3 "$KIT" build . --check >/dev/null 2>&1; then
+	pass "presets/arena/**.xml agrees with presets/arena.json"
+else
+	fail "presets/arena/**.xml is stale: run $KIT build ."
 fi
 
 printf '\n'

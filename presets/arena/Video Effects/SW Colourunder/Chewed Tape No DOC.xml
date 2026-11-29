@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<Preset name="Chewed Tape No DOC" uniqueId="CU01" className="SW Colourunder">
+  <versionInfo name="Resolume Arena" majorVersion="7" minorVersion="29" microVersion="0" revision="33052"/>
+  <RenderPass name="SW Colourunder" type="DryWetEffect" uniqueTypeId="CU01" uniqueId="4238587532901" baseType="DryWetEffect">
+    <Params name="Params">
+    </Params>
+    <RenderPass name="SW Colourunder" type="FFGLEffect" uniqueTypeId="CU01" uniqueId="6760412628223" baseType="Effect" dwType="Effect">
+      <Params name="Params">
+        <ParamChoice name="Standard" T="FLOAT" default="0" value="0" storeChoices="0"/>
+        <ParamChoice name="Speed" T="FLOAT" default="1" value="1" storeChoices="0"/>
+        <ParamRange name="Tracking" T="DOUBLE" default="0.029999999329447746" value="0.15">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Head Switch" T="DOUBLE" default="0.44999998807907104" value="0.45">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Wear" T="DOUBLE" default="0.30000001192092896" value="1">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Generation" T="DOUBLE" default="1" value="1">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <Param name="DOC" T="BOOL" default="1" value="0"/>
+        <ParamRange name="Chroma Delay" T="DOUBLE" default="0.44999998807907104" value="0.45">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Chroma Noise" T="DOUBLE" default="0.4000000059604645" value="0.4">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+      </Params>
+      <FFGLPlugin name="FFGLPlugin" uniqueId="CU01"/>
+    </RenderPass>
+  </RenderPass>
+</Preset>

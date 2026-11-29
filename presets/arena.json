@@ -1,0 +1,96 @@
+{
+  "SW Colourunder": {
+    "kind": "effect",
+    "uid": "CU01",
+    "keep": [
+      "Mix",
+      "Opacity"
+    ],
+    "presets": [
+      {
+        "name": "Fresh SP",
+        "params": {
+          "Standard": "PAL",
+          "Speed": "SP",
+          "Tracking": 0,
+          "Head Switch": 0.25,
+          "Wear": 0.1,
+          "Generation": 1,
+          "DOC": true,
+          "Chroma Delay": 0.45,
+          "Chroma Noise": 0.2
+        }
+      },
+      {
+        "name": "Rental Tape",
+        "params": {
+          "Standard": "PAL",
+          "Speed": "LP",
+          "Tracking": 0.08,
+          "Head Switch": 0.5,
+          "Wear": 0.6,
+          "Generation": 2,
+          "DOC": true,
+          "Chroma Delay": 0.6,
+          "Chroma Noise": 0.6
+        }
+      },
+      {
+        "name": "EP Bootleg 3rd Gen",
+        "params": {
+          "Standard": "NTSC",
+          "Speed": "EP",
+          "Tracking": 0.12,
+          "Head Switch": 0.7,
+          "Wear": 0.5,
+          "Generation": 3,
+          "DOC": true,
+          "Chroma Delay": 0.8,
+          "Chroma Noise": 0.8
+        }
+      },
+      {
+        "name": "Bad Tracking",
+        "params": {
+          "Standard": "PAL",
+          "Speed": "LP",
+          "Tracking": 0.7,
+          "Head Switch": 0.6,
+          "Wear": 0.4,
+          "Generation": 1,
+          "DOC": true,
+          "Chroma Delay": 0.45,
+          "Chroma Noise": 0.5
+        }
+      },
+      {
+        "name": "NTSC Hue Wander",
+        "params": {
+          "Standard": "NTSC",
+          "Speed": "SP",
+          "Tracking": 0.05,
+          "Head Switch": 0.45,
+          "Wear": 0.3,
+          "Generation": 1,
+          "DOC": true,
+          "Chroma Delay": 0.45,
+          "Chroma Noise": 1.0
+        }
+      },
+      {
+        "name": "Chewed Tape No DOC",
+        "params": {
+          "Standard": "PAL",
+          "Speed": "LP",
+          "Tracking": 0.15,
+          "Head Switch": 0.45,
+          "Wear": 1.0,
+          "Generation": 1,
+          "DOC": false,
+          "Chroma Delay": 0.45,
+          "Chroma Noise": 0.4
+        }
+      }
+    ]
+  }
+}

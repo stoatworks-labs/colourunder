@@ -1,8 +1,11 @@
 #include "Colourunder.h"
 
+#include "ArenaPresets.h"
+
 #include "Controls.h"
 #include "Diag.h"
 #include "Frame.h"
+#include "GLState.h"
 #include "Model.h"
 #include "Shaders.h"
 
@@ -85,6 +88,18 @@ void setKernel( const FFGLShader& shader, const char* first, const char* count, 
 } // namespace
 
 //---------------------------------------------------------------------------
+namespace
+{
+// The preset installer logs once, from the first constructor in Resolume, which
+// can come before InitGL has opened the log: open it here (idempotent, and
+// mkdir(2) rather than a shell) rather than lose the line.
+void presetLog( const std::string& message )
+{
+	colourunder::diag::init();
+	colourunder::diag::info( message );
+}
+} // namespace
+
 Colourunder::Colourunder()
 {
 	SetMinInputs( 1 );
@@ -154,13 +169,22 @@ Colourunder::Colourunder()
 	for( FFUInt32 i = PT_ABOUT_FIRST; i < PT_COUNT; ++i )
 		SetParamGroup( i, "About" );
 
+	//No diag::init() here: the log opens on its first line, InitGL's. A
+	//constructor must take microseconds and touch no disk (Diag.h).
 	FFGLLog::LogToHost( "Created Colourunder effect" );
-	diag::init();
+
+	// Resolume's own preset menu: write the bundled presets into its preset
+	// folder before Arena reads it. Once per process; nothing outside Resolume.
+	stoatworks::arena_presets::installBundled( &presetLog );
 }
 
 //---------------------------------------------------------------------------
 FFResult Colourunder::InitGL( const FFGLViewportStruct* vp )
 {
+	//Compiling and the quad's buffers bind a program, a vertex array and an
+	//array buffer, and every ffglex scope leaves 0 behind: put back the host's.
+	HostGLState glState;
+
 	diag::info( std::string( "GL vendor=" ) + glStringOrUnknown( GL_VENDOR ) + " renderer=" + glStringOrUnknown( GL_RENDERER )
 	            + " version=" + glStringOrUnknown( GL_VERSION ) );
 
@@ -220,8 +244,13 @@ FFResult Colourunder::ProcessOpenGL( ProcessOpenGLStruct* pGL )
 	if( picture.Width == 0 || picture.Height == 0 )
 		return FF_FAIL;
 
-	//The host's viewport, before anything of ours changes it:
-	//ScopedFBOBinding restores the framebuffer binding and only that.
+	//Everything of the host's GL state the passes change comes back as it
+	//was, by whichever return, and none of the host's blend, scissor, depth,
+	//cull, colour mask or pixel-store state reaches the passes (GLState.h).
+	HostGLState glState;
+
+	//The host's viewport, before anything of ours changes it, for the
+	//display pass (the guard puts it back on the way out as well).
 	GLint hostViewport[ 4 ] = { 0, 0, 0, 0 };
 	glGetIntegerv( GL_VIEWPORT, hostViewport );
 
@@ -417,6 +446,7 @@ FFResult Colourunder::ProcessOpenGL( ProcessOpenGLStruct* pGL )
 //---------------------------------------------------------------------------
 FFResult Colourunder::DeInitGL()
 {
+	HostGLState glState;
 	for( FFGLShader* shader : { &intakeVShader, &intakeHShader, &noiseShader, &tapeShader, &combShader, &docShader, &displayShader } )
 		shader->FreeGLResources();
 	quad.Release();

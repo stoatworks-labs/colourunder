@@ -65,6 +65,17 @@ public:
 	{
 		clock.SetScaleForTest( scale );
 	}
+	/// cutest --clock leaves the unit to the vote and plays the wall clock
+	/// the vote measures against: this is its reading at the next draw.
+	void SetWallClockForTest( double seconds )
+	{
+		clock.SetWallForTest( seconds );
+	}
+	/// The unit the clock settled on: 0 undecided, 1 seconds, 0.001 ms.
+	double ClockScaleForTest() const
+	{
+		return clock.ClockScale();
+	}
 	/// Negative-control hooks, a bitmask of `model::Perturb`.
 	void SetPerturbForTest( int bits )
 	{

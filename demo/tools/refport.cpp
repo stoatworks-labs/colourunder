@@ -261,6 +261,16 @@ private:
 	int width = 0, height = 0;
 };
 
+/// GLState.h's guard: it saves and puts back host state (blend, scissor,
+/// bindings, pixel store) that the recorder does not model and the page does
+/// not need, so here it does nothing.
+class HostGLState
+{
+public:
+	HostGLState() {}
+	~HostGLState() {}
+};
+
 namespace diag
 {
 inline void error( const std::string& ) {}
@@ -301,6 +311,16 @@ inline const char* defaultText()
 	return "about";
 }
 } // namespace stoatworks::about
+
+// The Arena preset installer (source/ArenaPresets.h) writes the bundled
+// presets into Resolume's preset folder: there is no Resolume here, and the
+// constructor's call to it, cut from Colourunder.cpp, does nothing.
+namespace stoatworks::arena_presets
+{
+using LogFn = void ( * )( const std::string& message );
+inline void installBundled( LogFn ) {}
+} // namespace stoatworks::arena_presets
+static void presetLog( const std::string& ) {}
 
 //---------------------------------------------------------------------------
 // The plugin class, as far as ProcessOpenGL and the constructor reach. The
