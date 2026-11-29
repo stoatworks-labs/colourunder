@@ -25,6 +25,12 @@ the two rasters and the clock (standards' before it); tinsel for `PassBuffer` an
 list; toner for the output-alpha decision; ferric and old-cathode read as the neighbours
 it must not duplicate.
 
+Released at **v0.1.0** (2026-09-25); **v0.2.0** added the OpenFX build. **v0.2.1**
+adds six Arena-native presets (see "Arena-native presets") and the fixes under
+"Resolume's habits, found for v0.2.1" in the traps; the OpenFX build is unchanged in
+behaviour. On macOS Resolume has only driven it through its REST API (the presets);
+v0.2.1 on Windows: WINDOWS_PENDING.
+
 ---
 
 ## The one idea
@@ -41,7 +47,7 @@ playback.** Model that and the spinning heads it rides on, and the look falls ou
 | FM luma: noise rising with frequency, de-emphasis | fine horizontal luma noise, more at LP and EP |
 | the playback phase error, per line, smooth down the field | **NTSC: hue wanders. PAL: the alternating V axis and the 1H average turn it into desaturation** |
 | the 1H comb (NTSC's crosstalk canceller, PAL's delay line) | chroma's vertical resolution halved, both standards |
-| two heads, switching 6.5 H before V sync | **the bottom lines tear sideways** and a switching transient crosses them |
+| two heads, switching 6.5 H before V sync | **the bottom lines tear sideways** and a switching transient lands on the switch line |
 | the head's path against the recorded track | **a noise bar** where it reads the wrong track; it rests in the vertical interval and walks up the picture as the tracking error drifts |
 | missing oxide | a white streak, or with **DOC** the line 1H before repeated |
 | a copy of a copy | the whole chain again: chroma at 0.35 MHz after two, the delay twice, the noise added again |
@@ -74,7 +80,9 @@ playback.** Model that and the spinning heads it rides on, and the look falls ou
     BT.470 / SMPTE 170M line numbering is 4.0 lines before the end of a PAL field's active
     picture and 3.5 on NTSC (so NTSC's switch cuts a line in half, 22.38 us in) — and the
     lines after it are displaced by the head-to-head step, recovering with the TV's AFC
-    (e^-n/12 lines), plus a 2 us switching transient on the tape. Every generation's deck
+    (e^-n/12 lines), plus a 2 us switching transient on the tape, on the switch line from
+    the switch instant, its strength min(1, 1.5 x Head Switch) and none at Head Switch 0
+    (`frame::Make` sets `burstLine` to -1). Every generation's deck
     switches at the same place, so the step accumulates with Generation.
   - **Tracking.** old-cathode's band is a sine-driven position with a fixed width. Here
     the bar is where the head crosses between two tracks of its azimuth, from a stated
@@ -93,15 +101,18 @@ playback.** Model that and the spinning heads it rides on, and the look falls ou
 | --- | --- |
 | `source/Model.{h,cpp}` | The deck as arithmetic: the two standards, the band edges, the Gaussian kernels, the display and box gains, the tracking geometry and drift, the head switch, dropouts, the phase error, the hash, the `Perturb` bits. No GL. |
 | `source/Controls.{h,cpp}` | Every 0..1 slider to its physical unit. |
-| `source/Clock.{h,cpp}` | clamp's clock: unit voting, origin + offset in double. FFGL only. |
+| `source/Clock.{h,cpp}` | clamp's clock: unit voting, origin + offset in double. FFGL only. From v0.2.1 the fleet's repeat guard (`kRepeatSeconds` 0.0005, `kMaxRepeats` 8), checked before the vote, and the frame the unit settles on steps on the wall clock, then anchors to host time. `SetWallForTest` plays the wall clock for `cutest --clock`. |
 | `source/Frame.{h,cpp}` | The per-frame CPU half, `frame::Make`: the settings, the raster, the nine kernels, LineData, each generation's seed and dropouts, every scalar the passes take. Both builds run it. The defaults (`frame::Values`). No GL. |
 | `source/CpuPasses.{h,cpp}` | The seven fragment shaders' per-pixel work in C++, for the OpenFX build, `//= mirrored` line for line. No GL. |
 | `source/Shaders.{h,cpp}` | Eight shaders: vertex, intakev, intakeh, noise, tape, comb, doc, display. |
-| `source/Colourunder.{h,cpp}` | The FFGL plugin: parameters, the clock, the plan turned into uniforms, the passes, the test hooks. |
+| `source/Colourunder.{h,cpp}` | The FFGL plugin: parameters, the clock, the plan turned into uniforms, the passes, the test hooks (from v0.2.1 also `SetWallClockForTest` and `ClockScaleForTest`). |
+| `source/GLState.h` | From v0.2.1, `HostGLState` (the fleet's guard, slowscan's and flyback's, sized to this plugin): the host's GL state saved on entry to InitGL, ProcessOpenGL and DeInitGL and put back on every return; blend, depth, scissor and cull off, every channel written, no pixel buffer bound and pixel-store row lengths and skips at 0 for the passes meanwhile. |
+| `source/ArenaPresets.{h,cpp}`, `cmake/ArenaPresets.cmake` | From v0.2.1, the fleet kit's preset installer, vendored: Resolume's preset folder, once per process, only inside Arena or Avenue. |
+| `presets/arena.json`, `presets/arena/`, `presets/arena-schema.json` | The six Arena presets, written by hand (there is no Preset control); the XML the kit builds from them, committed and compiled in (`arena_presets_embed(colourunder_core … CU01)`); the control list harvested from Arena 7.29. |
 | `source/ofx/ColourunderOFX.cpp` | The OpenFX plugin: parameters, marshalling, the host's thread pool. No arithmetic. |
 | `source/ofx/StoatworksAboutOFX.h`, `external/openfx/` | The fleet's OFX About block (generated by sync-about) and the vendored OFX SDK subset (BSD-3), both verbatim copies. |
 | `source/PassBuffer.*` | tinsel's FFGLFBO with the leak fixed. |
-| `source/Diag.{h,cpp}` | A log file, for the shader that will not compile. |
+| `source/Diag.{h,cpp}` | A log file, for the shader that will not compile. From v0.2.1 the folder is made (mkdir(2), a component at a time) and the file named on the first line logged, under the lock; `COLOURUNDER_LOG_DIR` overrides the folder and is read then. |
 | `tools/cutest/main.cpp` | The harness. |
 | `tools/sweep.py`, `tools/verify.sh` | Every control alive; everything, in one go. |
 
@@ -171,6 +182,81 @@ reach fix. The tolerances are now computed by `halfTolerance()` from that deriva
 `~/dev/colourunder` is outside `~/Projects`, and every git call was `git -C
 ~/dev/colourunder`; no `CLAUDE_WORKTREE_EXEMPT=1` was needed.
 
+### Resolume's habits, found for v0.2.1
+
+Each was a real defect, and each has a check that fails on v0.2.0's code. None has a
+`Perturb` bit: the old figures below are v0.2.0's code under the new checks, and
+`cutest --negative` still runs eight.
+
+**The host's GL state, both ways.** A draw handed Resolume back no program, no vertex
+array, no array buffer, units 0-2 unbound, the active unit moved to 0, a different read
+framebuffer and, on any frame a buffer was (re)allocated (the first, a resize, a change of
+Standard), a clear colour of transparent black; InitGL changed the vertex array and array
+buffer bindings. None of it shows offline, where the harness sets its own state before every
+frame. The other way, a host's blend blended every pass into the last frame's buffers (the
+tape writes the dropout flag into alpha, mostly 0), a scissor clipped the passes to a corner
+of the line raster, a colour mask without alpha lost the flags, and a bound pixel-unpack
+buffer made the LineData upload and every buffer's allocation read from it: every frame
+FF_FAIL. **`HostGLState` (`GLState.h`) wraps InitGL, ProcessOpenGL and DeInitGL**: it
+saves all of it on entry, sets what the passes assume, and puts the host's back on every
+return. `cutest --glstate` dirties every item (twice: no unpack buffer, and one bound), runs
+InitGL, eight frames and DeInitGL, reads every item back after each, and compares the last
+frame with a clean context's: v0.2.0's code failed 6 of 10 (8 items wrong a frame, 172 800 of
+230 400 values off, every frame FF_FAIL with an unpack buffer bound); now 10 of 10, on the
+software renderer too.
+
+**`HostGLState` restores the host's state, but the passes still need `hostViewport`
+before the display pass.** The guard puts the viewport back on the way OUT; the display
+pass draws into the host's framebuffer after the line-raster passes have set their own
+viewports, so `ProcessOpenGL` still reads `GL_VIEWPORT` into `hostViewport` at the top and
+sets it before the display (the `ScopedFBOBinding` note below stays true). Don't drop that
+read because the guard exists.
+
+**Repeats moved the tape before the unit was settled.** Resolume draws each instant two or
+more times (the output, the preview, a thumbnail) at one SetTime. Until the unit is voted
+the clock runs on the wall clock, which moves between the draws of one instant, so the
+preview and the output showed different video frames of noise, and the vote's memory moved
+per draw. **The repeat guard is first in `Clock::Update`, before the vote**: a host time
+that moved by under `kRepeatSeconds` (0.0005 s; scaled by 1 until the unit is known, and a
+repeat is exactly 0 in either unit), and not backwards, moves nothing, not the clock and not
+the vote's last time, for up to `kMaxRepeats` (8) in a row; more is a stopped host clock and
+every draw counts again. `cutest --clock`: v0.2.0's clock moved 4 of 40 instants between
+draws in every scenario that draws an instant more than once.
+
+**The frame the unit settled on stepped across the two clocks**: the host's time, scaled,
+less the wall clock's last reading. With Resolume's huge clock that was a jump, one nominal
+frame whatever the real one was (2 ms off at 60 fps); with a host clock that started up to
+half a second before the plugin's first frame it was believed (0.3 s off with a millisecond
+clock 300 ms ahead). **That frame now steps on the wall clock, as the frames before it did,
+and the clock then anchors to host time** (`settledNow` in `Clock::Update`). `cutest
+--clock`: v0.2.0's clock failed 8 of 16; now 16 of 16, every instant within 1e-9 s of the
+host's frame (measured at most 6.6e-11 s).
+
+**The wall clock's start is shared by the whole process.** `wallSeconds()` measures from a
+function-static `steady_clock` reading taken on the first call by any instance, so a second
+instance's wall clock does not start at 0 on its first frame. Nothing may assume it does;
+`cutest --clock` plays the wall clock with `SetWallForTest` (instant n at n / fps, each
+repeat 1 ms after the one before) rather than sleeping or trusting that start.
+
+**The constructor took 6.9 ms**: it called `diag::init()`, which ran `mkdir -p` through
+`std::system()`, and a quote in the path (in `$HOME`, say) was a shell syntax error, so no
+folder and no log. Arena 7.29 instantiates the next plugin while it deinitialises the last
+on another thread, and a slow constructor loses the SDK's prototype mid-instantiateGL.
+**Never call `diag::init()` from a constructor.** The log now opens on its first line,
+under the lock, making its folder with mkdir(2) one component at a time, and the override
+is read at that first line; the plugin's own first line is InitGL's. `cutest --construct`
+times the process's FIRST `Colourunder` (`main()` runs it before any other check, whatever
+order they are given in), checks that no folder was made, and that the first line opens the
+log where `COLOURUNDER_LOG_DIR` names at that moment, through a path with a quote and a
+space: 6.9 ms on v0.2.0's code, 31 µs now, against a 1 ms bound. The one thing the
+constructor does that may touch the disk is `installBundled` (the presets), only inside
+Arena or Avenue; its logger (`presetLog`) calls `diag::init()` itself so the installer's line
+is not lost.
+
+**The log-folder override was read from `FILAMENT_LOG_DIR`**, a slip carried over from the
+plugin Colourunder was made from. It is `COLOURUNDER_LOG_DIR` now. A copied `Diag.cpp`
+keeps the source plugin's variable: check it.
+
 ### Inherited from the fleet, and all still true here
 
 `ScopedFBOBinding` does not restore the viewport (the host's is captured first and put back
@@ -213,7 +299,8 @@ The IEC 774-1 standard itself was not read; every "IEC" figure above is second-h
 ## Would this hold on another rasteriser, at another raster?
 
 One line per check. Every check ran at 320x180, 960x540 and 1280x720 and on Apple's
-software renderer at 320x180 in `verify.sh`. T = erfc(4/√2) = 6.3e-5, the two tails of a
+software renderer at 320x180 in `verify.sh`, except v0.2.1's `--clock` and `--construct`,
+which run once, in its "host" step. T = erfc(4/√2) = 6.3e-5, the two tails of a
 Gaussian truncated at 4σ. `kU` = 2^-24.
 
 | check | what it measures | tolerance and where it comes from | raster / renderer dependence |
@@ -232,6 +319,10 @@ Gaussian truncated at 4σ. `kU` = 2^-24.
 | `--tracking` frame rate | the error after 1.5 s at 60 and at 144 fps | **1e-12**: double clock, two different sums of deltas | none |
 | `--resize` | every subpixel of frames 40–59 after a resize to 1.5x and back, noise, bar, dropouts, switch, 2 generations on | **4 × 2 kU** relative (gate's allowance for a non-repeatable software renderer). Measured 0 | none: nothing on the GPU survives a frame |
 | `--cpu` | the OpenFX build's `cpu::Render` against the plugin's GL passes on the same frames (0, 1, 7, 24, 61 at 60 fps) of the moving card, noise on, at four settings; the threaded CPU render against the serial one; a control (Chroma Delay 0.45 against 0.46) that must fail | float **3e-5** (the deepest chain, a 96-tap convolution a generation over 5 generations, ~500 operations each free to differ by an FMA or a reciprocal, × 2^-24), at most **1** 8-bit level, on at most **1.5 %** of values (2 × 3e-5 × 255). Measured ≤ 6.6e-7, ≤ 0.0012 %; threaded = serial bitwise | none by design; the software renderer measured 6.6e-7 too |
+| `--glstate` (v0.2.1) | a host state that is no default (draw and read framebuffers, viewport, clear colour, a colour mask without alpha, blend, scissor, depth, cull, program, vertex array, array buffer, textures on units 0-2 with unit 3 active, a pixel-pack buffer, pixel-store alignments, row lengths and skips; in one of two runs a pixel-unpack buffer bound) through InitGL, 8 frames of the moving card (the first allocates every buffer) and DeInitGL | **exact**: every item as it was handed over after each call, no frame failed, no GL error; the last frame against the clean context's within 4 × 2 kU relative (`--resize`'s allowance for the software renderer). Measured 0 of 230 400 values different (320x180) | the picture at the raster given; state restoration is API, not raster |
+| `--clock` (v0.2.1) | the unit left to the vote, the wall clock played by `SetWallForTest`: Resolume's ms from 499 000 000 at 60, 30 (three draws an instant) and 25 fps (two), a ms clock 300 ms ahead of the first frame, a seconds host drawn once; 40 instants each; and a host clock stuck at one value | every repeat reads its first draw's seconds **exactly**; the unit settled by instant 8 (it settles at 4); each instant steps by the host's 1 / fps within **1e-9 s** (the host's ms × 0.001 at 5e5 s is ~6e-11 out), the settling instant included. Measured ≤ 6.6e-11 s. The stuck clock runs on the wall past `kMaxRepeats` draws | none: renders at 64x36 whatever `--size` says (about 600 draws) |
+| `--construct` (v0.2.1, no GL) | the process's first constructor, with `COLOURUNDER_LOG_DIR` naming a scratch folder; then the first log line with the variable changed to a path with a quote and a space | under **1 ms** (a fork and an exec is milliseconds; the parameter table is µs), no folder made; exactly one log file where the variable names at the first line, holding the build line and the message. Measured 31 µs | none; must be the process's first `Colourunder` |
+| pipe repeat (v0.2.1, verify.sh) | 30 frames of a synthetic byte pattern through `--pipe` (Wear 1, Tracking 0.5, Generation 2), drawn once and with `--repeat 3` | **byte for byte** | the harness declares the unit, so this proves no per-draw state; the vote's case is `--clock` |
 
 Deliberately NOT relied on: hardware filtering (every read is `texelFetch`, the
 reconstruction is written out), GLSL trigonometry (none left), exact cancellation between
@@ -288,9 +379,10 @@ refuses to start without `EXT_color_buffer_float`.
 **What is a hand port: `demo/model.js`.** Model.cpp (the standards, `MakeRaster`, the band
 edges, `Gaussian`, `NoiseShape`, `UnitPower`, `DisplayGain`, `BoxGain`, the PCG `Hash` and
 `mix`/`low`, `Drift`, `RfAt`, `BarWeight`, `NoiseGain`, `SwitchLine`/`SwitchOffsetUs`,
-`Dropouts`, `PhaseError`, `BarJitter`), Controls.cpp, Clock.cpp with the unit declared, and
-the CPU half of `ProcessOpenGL` as `Instance.planFrame()`: the settings, the clock, the nine
-kernels, LineData, the dropouts in samples, `frameSeed`, and every pass with its target,
+`Dropouts`, `PhaseError`, `BarJitter`), Controls.cpp, Clock.cpp with the unit declared
+(and, from v0.2.1, its repeat guard: a host time moved by under 0.5 ms moves nothing, for up
+to 8 draws in a row), and the CPU half of `ProcessOpenGL` as `Instance.planFrame()`: the
+settings, the clock, the nine kernels, LineData, the dropouts in samples, `frameSeed`, and every pass with its target,
 its textures and every uniform. `DECLARATIONS` holds the constructor's parameters; the
 page's panel is built from it. plugin.js's GL half executes the plan and only a reader
 checks which WebGL object each name is.
@@ -302,14 +394,17 @@ the whole of `ProcessOpenGL` out of Colourunder.cpp at run time, pastes them une
 that RECORD every uniform by name, every texture per unit, every framebuffer drawn into and
 the LineData upload), compiles that with the plugin's own Model.cpp, Controls.cpp,
 Clock.cpp and (since the OpenFX port moved ProcessOpenGL's CPU half into `frame::Make`)
-Frame.cpp, and compares its record with `planFrame()`'s: 12 scenarios (defaults at 320x180
+Frame.cpp, and compares its record with `planFrame()`'s: 13 scenarios (defaults at 320x180
 and 960x540; NTSC SP with everything up at 1280x720; EP, 5 generations at 1920x1080; all
-off; 1025x577, 3840x2160, 64x36, 7x3; a backward clock, a 1.95 s gap and a stall; fractional
-options; 500 frames at 25 fps), 594 frames, 57 412 recorded lines, 8 347 937 floats, the
-declarations and the groups. **All identical** with `-ffp-contract=off`, and identical at
-`-O3 -arch x86_64` (run under Rosetta: the other slice's arithmetic). At `-O3` on arm64,
-clang's default contraction fuses a × b + c: 181 of 1 188 clock and tracking-error doubles
-then differ from the port in their last bit and no float the GPU is handed does — so the
+off; 1025x577, 3840x2160, 64x36, 7x3; a backward clock, a 1.95 s gap and a stall; from
+v0.2.1, an instant drawn again, a step under 0.5 ms and a stopped host clock; fractional
+options; 500 frames at 25 fps), 616 frames, 58 755 recorded lines, 8 655 981 floats, the
+declarations and the groups (v0.2.1; refport.cpp stubs `HostGLState` and the preset
+installer, which the recorder doesn't model). **All identical** with `-ffp-contract=off`,
+and identical at `-O3 -arch x86_64` (run under Rosetta: the other slice's arithmetic; not
+repeated for v0.2.1). At `-O3` on arm64, clang's default contraction fuses a × b + c: 194 of
+1 232 clock and tracking-error doubles then differ from the port in their last bit and no
+float the GPU is handed does — so the
 plugin's own two slices differ from each other the same way. Mutations of the port caught
 (scratch copies): the AFC's 12 lines to 12.5, the drift's 0.8 to 0.81, the dropouts'
 start and length hashes swapped, the phase error ignoring the field, Wear's default 0.31,
@@ -395,7 +490,9 @@ content: `curl -s 'https://colourunder-demo.stoatworks-labs.com/?cb=1' | grep -o
 - **Dropouts**: up to 24 a generation a frame, expected 12 × Wear² a frame, 1–21 µs long;
   DOC off is a white streak (Y' 0.92 ± noise, no chroma). DOC replaces Y and C together.
 - **Line raster cap** 1024 samples (k = ceil(W / 1024)).
-- **About block**: provisional hand copy, `guide = ""` (no guide yet), like graticule.
+- **About block**: `source/StoatworksAbout.h`, with the user guide at
+  stoatworks-labs.com/software/colourunder/guide/ (it was a provisional hand copy with
+  no guide).
 
 ---
 
@@ -413,11 +510,46 @@ content: `curl -s 'https://colourunder-demo.stoatworks-labs.com/?cb=1' | grep -o
   1280x720 0.48 / 1.80 ms, 1920x1080 0.93 / 3.65 ms, 3840x2160 1.42 / 4.10 ms; 39–76 MB.
 - On footage, by eye only: the six demo clips above.
 
+### Added for v0.2.1 (2026-11-29, same machine)
+
+`tools/verify.sh` ended "all checks passed" against a fresh universal build, its oxbow step
+and its "Arena presets" step included.
+
+- **GL state.** `--glstate` 10 of 10 at 320x180, 960x540, 1280x720 and on the software
+  renderer (v0.2.0's code: 6 of 10 failed, 8 items wrong a frame, 172 800 of 230 400 values
+  off, every frame FF_FAIL with an unpack buffer bound).
+- **Clock.** `--clock` 16 of 16, every instant within 1e-9 s of the host's frame, every
+  repeat by 0, a stuck host clock running on the wall (v0.2.0's clock: 8 of 16 failed, 4 of
+  40 instants moved between draws, the settling frame 2 ms off at 60 fps and 0.3 s off with
+  a clock 300 ms ahead).
+- **Construct.** The first constructor 31 µs (v0.2.0: 6.9 ms), no log folder; the first line
+  makes it where `COLOURUNDER_LOG_DIR` names, through a path with a quote and a space.
+- **Repeats through the pipe.** 30 frames drawn three times = drawn once, byte for byte.
+- **The demo port.** check_port: 13 scenarios, 616 frames, 58 755 lines, 8 655 981 floats,
+  all identical; 194 of 1 232 doubles differ in the last bit at -O3 with FMA, as before.
+- **Arena presets.** verify.sh's "Arena presets" step: the compiled-in XML is what
+  `presets/arena.json` says.
+- **Review facts.** Output is valid premultiplied at every Mix; the FFGL path has no CPU
+  passes and no read-back; the OFX CPU render takes 4.6 ms at 1920x1080, 0.38 ms of it
+  allocation. The OpenFX build is unchanged in behaviour and `--cpu` still passes.
+- **Bench** (defaults): 0.499 / 0.955 / 1.443 ms at 1280x720 / 1920x1080 / 3840x2160, the
+  state held 39 / 59 / 76 MB as before.
+- **In Arena 7.29 on macOS**, through its REST API: the plugin loaded, all six presets are
+  listed and each recalls exactly (`arena_presets.py check`), and each was drawn there as a
+  still on a test picture (`arena_presets.py shots`). None was checked moving.
+
 ### Assumed, or not done
 
-- ☠️ **Never loaded into Resolume on macOS.** Everything there was measured offline against
-  the real plugin class in a headless CGL context, and loaded by oxbow, which is a real FFGL
-  host and is not Resolume. On Windows the fleet Arena gate passed 9/9 (see Release, below).
+- ☠️ **In Resolume on macOS, only driven through REST.** v0.2.1 loaded in Arena 7.29 and
+  its presets were checked there (above); the repeat guard, the clock switch, `HostGLState`
+  and the quick constructor are proven by the harness against what Arena does, not watched
+  in Arena. Everything else was measured offline against the real plugin class in a
+  headless CGL context, and loaded by oxbow, which is a real FFGL host and is not
+  Resolume. On Windows v0.1.0 passed the fleet Arena gate 9/9 (see Release, below); v0.2.1
+  on Windows: WINDOWS_PENDING.
+- **CI runs none of v0.2.1's checks.** `ci.yml` runs `--names --model` and the ten older
+  rendered checks at 320x180; `--glstate`, `--clock`, `--construct`, the pipe repeat and the
+  Arena presets step run only in `tools/verify.sh`.
 - The format figures marked unconfirmed above; every noise level and the tracking geometry
   are chosen.
 - No pre-/de-emphasis nonlinearity (the white-clip streaking after sharp edges), no
@@ -519,6 +651,54 @@ changes nothing visible; the declaration is still the correct one, and other hos
 
 The flag changes no pixels: `ofxprobe` renders byte-identical with and without it,
 on a moving sequence, on a still and under `--quirks fusion`.
+
+## Arena-native presets (v0.2.1)
+
+Six presets in Resolume's own preset menu, written by the fleet kit
+(`~/Projects/infrastructure/stoatworks-backend/resolume-presets/`). Each sets all nine
+deck controls (Standard, Speed, Tracking, Head Switch, Wear, Generation, DOC, Chroma Delay,
+Chroma Noise). Ledger keyed `CU01`.
+
+| preset | what it is |
+| --- | --- |
+| Fresh SP | PAL SP, generation 1, light wear (0.1), Tracking 0, Head Switch 0.25, Chroma Noise 0.2 |
+| Rental Tape | PAL LP, generation 2, worn (0.6), Chroma Delay 0.6, Chroma Noise 0.6 |
+| EP Bootleg 3rd Gen | NTSC EP, generation 3, Chroma Noise 0.8, Chroma Delay 0.8, Head Switch 0.7 |
+| Bad Tracking | PAL LP, Tracking 0.7 |
+| NTSC Hue Wander | NTSC SP, Chroma Noise 1.0: the phase error shows as hue |
+| Chewed Tape No DOC | PAL LP, Wear 1.0, DOC off: the dropouts are white streaks |
+
+- **There is no Preset control, so every preset is Arena-only and `presets/arena.json` is
+  written by hand.** Edit it, then run
+  `python3 ~/Projects/infrastructure/stoatworks-backend/resolume-presets/arena_presets.py build <repo>`,
+  which writes `presets/arena/**.xml`. `cmake/ArenaPresets.cmake`
+  (`arena_presets_embed(colourunder_core … CU01)`) compiles that in, so commit both: the build
+  needs nothing but CMake. verify.sh's "Arena presets" step runs the kit's `build . --check`
+  and fails if the XML is stale; it is skipped loudly when the kit is missing
+  (`ARENA_PRESETS_KIT` overrides the path).
+- **Values are what Arena shows.** Choices by option NAME ("PAL", "LP"), looked up in
+  `presets/arena-schema.json`'s stored values, never by position. Generation is declared
+  1..5 (`FF_TYPE_INTEGER` with a real range) and written as that integer; Head Switch
+  0..1 is 0-2 µs and Chroma Delay 0..1 is 0-1 µs, so the JSON holds the slider values,
+  not microseconds.
+- **Settings that do nothing on their own.** DOC does nothing unless Wear is above 0 (no
+  dropouts), and the hue wander needs NTSC with Chroma Noise up (PAL's comb turns it into
+  desaturation). A preset that leans on either sets both.
+- **`keep` (no preset touches them):** Mix and Arena's Opacity. The About block is text and
+  buttons: never carried.
+- **Against a running Arena:** `arena_presets.py harvest <repo>` re-reads the control list
+  into `presets/arena-schema.json` (redo it when a control changes); `check` and `shots`
+  need Arena restarted on the new build, because it reads the preset folder once, at
+  startup.
+- **The install:** the constructor calls `installBundled` once per process, only inside
+  Arena or Avenue. It replaces only a preset it wrote and the user hasn't edited, and never
+  deletes one, so a renamed or dropped preset stays on users' disks: keep the names stable.
+  `STOATWORKS_ARENA_PRESETS=off` stops it. `source/ArenaPresets.{h,cpp}` and
+  `cmake/ArenaPresets.cmake` are vendored by the kit's `sync.sh`: fix the master, never here.
+- Names are file names: Arena drops commas from a listed name, and the kit's `build`
+  refuses one.
+- In Arena 7.29 on macOS all six were listed, recalled exactly and drawn as stills on a test
+  picture, never watched moving.
 
 ## Release (v0.1.0, 2026-09-25)
 

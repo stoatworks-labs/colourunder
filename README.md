@@ -10,8 +10,11 @@
 > V sync and not one row above; a 20° playback phase error shifts the hue 20° on every NTSC
 > line and on PAL only takes the saturation down to cos 20°; and DOC, the generations, the
 > tracking bar and a resize all do what the recorder says, with eight negative controls that
-> prove each check can fail. It has **never been loaded into Resolume on a Mac**; there it's
-> loaded by [oxbow](https://github.com/stoatworks-labs/oxbow), which is a real FFGL host but isn't
+> prove each check can fail. In Resolume on macOS it's only been driven through Arena's REST
+> API: v0.2.1 loads in Arena 7.29, and its six presets are listed, recalled exactly and drawn
+> there as stills on a test picture, never watched moving. On Windows v0.1.0 passed the fleet
+> Arena gate; v0.2.1 on Windows: WINDOWS_PENDING. On macOS it's also loaded by
+> [oxbow](https://github.com/stoatworks-labs/oxbow), which is a real FFGL host but isn't
 > Resolume. The OpenFX build runs the same per-frame C++ and a line-for-line C++ mirror of
 > the shaders, and agrees with the GPU to 7e-7 on every pixel compared (never more than one
 > 8-bit level). As a Fusion tool in DaVinci Resolve Studio 21.1 on macOS it renders the
@@ -149,6 +152,40 @@ error, a visible head-switch tear at the bottom, a few dropouts compensated, the
 0.45 µs late with some blotch. I chose them on Resolume's demo clips. The output is opaque
 at Mix 1, because a tape has no alpha.
 
+## Presets in Resolume's preset menu
+
+From v0.2.1, Resolume's own preset menu (the dropdown at the top of the effect's panel) has
+six presets for SW Colourunder. Colourunder has no Preset control, so all six are
+Arena-only. Each sets all nine deck controls: Standard, Speed, Tracking, Head Switch, Wear,
+Generation, DOC, Chroma Delay and Chroma Noise.
+
+- **Fresh SP**: a first-generation PAL SP recording on a good tape. Tracking 0, so the bar
+  stays hidden; a 0.5 µs head-switch step, Wear 0.1, the colour 0.45 µs late with light
+  noise.
+- **Rental Tape**: PAL LP, second generation, worn (Wear 0.6), with more chroma delay
+  (0.6 µs a generation) and more colour noise, and a 1 µs step.
+- **EP Bootleg 3rd Gen**: NTSC EP, third generation, heavy colour noise and 0.8 µs of delay
+  a generation, a 1.4 µs step.
+- **Bad Tracking**: PAL LP with Tracking at 0.7, so the noise bar is in the picture and
+  walks as the error drifts.
+- **NTSC Hue Wander**: NTSC SP with Chroma Noise at full, so the hue wanders in bands down
+  the picture. It shows best on flat colour.
+- **Chewed Tape No DOC**: PAL LP at full Wear with the dropout compensator off, so every
+  dropout is a white streak.
+
+`presets/arena.json` has the exact values; [Controls](#controls) and the
+[user guide](docs/USER-GUIDE.md) say what each one does. DOC does nothing unless Wear is
+above 0 (there are no dropouts to compensate), and the hue wander needs NTSC with Chroma
+Noise up: PAL turns the same phase error into paler colour.
+
+There's nothing to install: the first time Arena or Avenue loads Colourunder, it writes them
+into `Documents/Resolume Arena/Presets/Video Effects/SW Colourunder/` (Avenue's own folders
+in Avenue) before Resolume reads that folder. Loaded anywhere but Resolume, it writes
+nothing. No preset touches Mix or Arena's Opacity. Colourunder only replaces a preset it
+wrote and you haven't changed: edit one and yours stays, delete one and it stays gone.
+Delete the `SW Colourunder` folder to get them all back, or set
+`STOATWORKS_ARENA_PRESETS=off` to stop it writing anything.
+
 ## OpenFX — Resolve, Vegas, Nuke, Natron
 
 The same deck also builds as an OpenFX plugin, **Colourunder**, under **Stoatworks** in
@@ -215,9 +252,36 @@ display grow with it.
 
 ## Status
 
-**v0.2.0, which adds the OpenFX build, and still early days.** (v0.1.0, the Resolume build
-alone, was released 25 September 2026.) There's a
-[user guide](https://stoatworks-labs.com/software/colourunder/guide/)
+**v0.2.1, and still early days.** v0.1.0, the Resolume build alone, was released 25
+September 2026, and v0.2.0 added the OpenFX build. v0.2.1 adds the presets above, leaves the
+OpenFX build's behaviour unchanged, and in Resolume:
+
+- Colourunder no longer disturbs the rest of your composition. Effects and layers drawn
+  after it get back the graphics state they handed over (each frame used to leave Resolume
+  with no shader program, three texture units emptied and, on some frames, a
+  transparent-black clear colour), and a host's blend, scissor or colour mask can no longer
+  spoil its passes. A pixel-upload buffer left bound by the host used to make every frame
+  fail.
+- The tape no longer jitters in the first moments after a clip starts. Resolume draws each
+  frame more than once, for its output, its preview and its thumbnails, and while the
+  plugin was still on its own clock, working out whether Resolume counts in seconds or
+  milliseconds, each extra draw moved the tape on.
+- No jump in the tape's timing when the effect locks on to Resolume's clock. The frame it
+  switched on used to step by the wrong amount: 2 ms at 60 fps, 0.3 s on a host whose clock
+  started just before the plugin's.
+- Loading it is faster. Creating the effect ran a shell command, 6.9 ms; it now takes
+  31 µs in the harness, and the log folder is only made when the plugin first writes a line.
+  (Inside Resolume the first instance also writes the presets.)
+- The environment variable that moves the log folder is now `COLOURUNDER_LOG_DIR`. It was
+  `FILAMENT_LOG_DIR`, a slip from the plugin Colourunder was made from.
+
+**macOS, v0.2.1 in Resolume Arena 7.29**: Resolume has only driven it through its REST API.
+It loads, and every one of the six presets is listed under SW Colourunder and recalls
+exactly the values `presets/arena.json` asks for, read back through the API. Each was drawn
+there as a still on a test picture; none was watched moving, so the fixes above are proven
+by the harness, not in Resolume.
+
+There's a [user guide](https://stoatworks-labs.com/software/colourunder/guide/)
 ([PDF](docs/USER-GUIDE.pdf)) and a [project page](https://stoatworks-labs.com/software/colourunder/).
 
 ### Measured offline, on macOS
@@ -248,6 +312,28 @@ every check at 320×180, 960×540 and 1280×720 and again on Apple's software re
   delay; a switch counted from the wrong place, the switch; PAL without its average, PAL;
   DOC repeating the other field, DOC; one generation's filter, the generation; a bar that
   ignores the error, the tracking; a resize that restarts the clock, the resize.
+- **The host's GL state** (from v0.2.1, `cutest --glstate`, at every raster and on the
+  software renderer): with every item of a host's state set to something no default is
+  (blend, scissor, depth test and culling on, a colour mask without alpha, its own program, vertex array, buffers
+  and textures on three units, a pixel-pack buffer, odd pixel-store values, and in one of
+  two runs a pixel-unpack buffer bound), InitGL, eight frames and DeInitGL hand every item
+  back, no frame fails, and the last frame is the clean context's, value for value. v0.2.0's
+  code failed 6 of these 10 checks: eight items wrong after every frame, 172 800 of 230 400
+  values of the picture off, and with an unpack buffer bound every frame failed.
+- **Resolume's clock** (from v0.2.1, `cutest --clock`): milliseconds from 499 000 000 at 60,
+  30 and 25 fps with each instant drawn two or three times, a millisecond clock 300 ms ahead
+  of the plugin, and a seconds host. No repeat moves the tape, the unit settles, and every
+  instant steps the clock by the host's own frame, the one it settles on included (within
+  1e-9 s; measured under 7e-11 s); a host clock that never moves still runs the tape.
+  v0.2.0's clock failed 8 of the 16: 4 of 40 instants moved between draws, and the settling
+  frame stepped 2 ms off at 60 fps and 0.3 s off on the clock that started early.
+- **Load** (from v0.2.1, `cutest --construct`): the process's first constructor takes 31 µs
+  against a 1 ms bound (v0.2.0: 6.9 ms) and makes no log folder; the first line logged makes
+  it where `COLOURUNDER_LOG_DIR` names, through a path with a quote in it.
+- **Repeat draws** (from v0.2.1): 30 frames through `--pipe`, each drawn three times at the
+  same host time, are the frames drawn once, byte for byte.
+- **Arena presets** (from v0.2.1): the preset XML compiled in is what `presets/arena.json`
+  says (the preset kit's `build . --check`).
 - **No dead controls**: all 10 change the picture.
 - **The bundle** is universal, and oxbow sees `SW Colourunder`, `CU01`, an effect.
 - **The OpenFX build against the GPU** (`cutest --cpu`, the same frames of the moving card
@@ -285,11 +371,14 @@ Render cost, `cutest --bench` (best of three, `glFinish` both sides, a shared GP
 | 3840×2160 | 1.42 | 4.10 | 76 MB |
 
 4K costs little more than 1080p because the signal chain runs on a line raster of at most
-1024 samples by 576 lines, whatever the host's size.
+1024 samples by 576 lines, whatever the host's size. v0.2.1 at the defaults, on the same
+machine: 0.499, 0.955 and 1.443 ms, the state held unchanged.
 
 ### In Resolume on Windows
 
-A build of this source (release.yml on c30a11b) loads, registers and renders in Resolume
+v0.2.1 on Windows: WINDOWS_PENDING.
+
+A build of v0.1.0 (release.yml on c30a11b) loads, registers and renders in Resolume
 Arena 7.27.1 on win-lab (software rendering, Mesa llvmpipe, no GPU): the fleet's Arena gate
 passed 9 of 9, with all 16 host controls matching what the plugin declares. Opacity, Mix,
 Generation and Chroma Delay read as moving the picture; Standard, Speed, Tracking, Head
@@ -319,7 +408,9 @@ as a Fusion tool, and nothing was timed.
 
 ### Not done
 
-- **Never loaded into Resolume on macOS.** On Windows, see above.
+- **In Resolume on macOS, only driven through Arena's REST API** (above): it loads, and its
+  presets list, recall and draw as stills. Nobody has watched it moving in Arena's window,
+  and the v0.2.1 fixes are proven by the harness, not in Resolume. On Windows, see above.
 - **The OpenFX build has never been loaded into Vegas, Nuke or Natron**, and into DaVinci
   Resolve only on macOS, as a Fusion tool (see above). ofxprobe is a real OFX host but isn't
   any of them: Filter context only, render scale 1, 8-bit and float RGBA, premultiplied,
@@ -327,7 +418,7 @@ as a Fusion tool, and nothing was timed.
   are compiled by CI, and the Linux one is loaded (dlopen and the two entry points) on
   Rocky 8, but neither has rendered a frame in any host.
 - Seen only on Resolume's bundled demo clips and generated bars, never on camera footage.
-- No factory presets.
+- No Preset control: the six presets are only in Resolume's own menu.
 
 ## Browser demo
 
@@ -372,9 +463,17 @@ tools/verify.sh                                   # everything, ~15 minutes
 ./build/cutest --chroma --size 320x180            # one check
 ./build/cutest --negative                         # every check can fail
 ./build/cutest --cpu                              # the OpenFX build's CPU passes against the GPU's
+./build/cutest --glstate                          # the host's GL state comes back as it was
+./build/cutest --construct --clock                # a quick constructor; Resolume's clock
+./build/cutest --out /tmp/f.png --repeat 3        # every frame drawn three times, as Resolume does
 python3 tools/sweep.py                            # no dead controls
 ffmpeg -i clip.mov -vf fps=60 -f rawvideo -pix_fmt rgba - | ./build/cutest --pipe --size 1280x720 | ffplay -f rawvideo -pixel_format rgba -video_size 1280x720 -framerate 60 -
 ```
+
+The presets in Resolume's menu are written by hand in `presets/arena.json`.
+`arena_presets.py build .`, from the fleet's preset kit
+(stoatworks-backend/resolume-presets), turns that into the XML under `presets/arena/`, which
+is committed and compiled into the plugin, and `tools/verify.sh` checks it is current.
 
 `CLAUDE.md` is the command reference and `AGENTS.md` the reasoning: the recorder, the
 traps, which figures are sourced, and where every tolerance comes from.

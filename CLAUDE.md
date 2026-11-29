@@ -28,6 +28,8 @@ tolerance.
 - Render a frame offline: `./build/cutest --out /tmp/f.png --size 1920x1080`
   (90 frames of the moving card at a synthetic 60 fps, then the last one;
   `--average` writes the mean of every frame instead)
+- `--repeat N` (with `--out` or `--pipe`) draws every frame N times at the same host
+  time, as Resolume does for its output, preview and thumbnails
 - Set anything by name: `--set "Speed=2" --set "Tracking=0.6" --set "Generation=3"`
   (0..1 for sliders, the element index for options, 0/1 for DOC, 1..5 for Generation)
 - List parameters, kinds, defaults and ranges: `./build/cutest --list`
@@ -44,9 +46,11 @@ tolerance.
 
 ## Verify
 - Everything: `tools/verify.sh` (fresh universal build + glslc + the reserved-word grep
-  + every check at 320x180, 960x540 AND 1280x720 AND on the software renderer + --pipe +
-  the sweep + the bundle + oxbow + the OpenFX bundle through ofxprobe; ~15 min on this
-  Mac, most of it the software renderer)
+  + the demo's shaders and port + every check, `--glstate` included, at 320x180, 960x540
+  AND 1280x720 AND on the software renderer + the "host" step (`--construct`, `--clock`)
+  + --pipe, with 30 frames drawn three times = drawn once + the sweep + the bundle +
+  oxbow + the OpenFX bundle through ofxprobe + the Arena presets; ~15 min on this Mac,
+  most of it the software renderer; it ends "all checks passed")
 - The colour-under band and the luma band by speed: `./build/cutest --chroma`
 - The chroma's group delay, whole-pixel and fractional: `./build/cutest --delay`
 - The head switch on its lines, both standards: `./build/cutest --switch`
@@ -56,16 +60,54 @@ tolerance.
 - The tracking bar's geometry, widening, walk and frame-rate independence: `./build/cutest --tracking`
 - The state survives a resize: `./build/cutest --resize`
 - The OpenFX build's CPU passes against the GPU's, per pixel: `./build/cutest --cpu`
+- The host's GL state, both ways: `./build/cutest --glstate` (a dirtied host, unpack
+  buffer bound and not, through InitGL, 8 frames and DeInitGL: every item handed back, no
+  frame fails, the last frame the clean context's)
+- Resolume's clock: `./build/cutest --clock` (ms from 499,000,000, the unit left to the
+  vote, each instant drawn 2-3 times, the wall clock played by `SetWallForTest`: a
+  repeat moves nothing, the unit settles, no step across the two clocks; a stuck host
+  clock still runs). Renders at 64x36 whatever `--size` says
+- A quick constructor, no GL: `./build/cutest --construct` (the process's FIRST
+  constructor under 1 ms, no log folder; the first line opens the log where
+  `COLOURUNDER_LOG_DIR` names then, quote and all). `main()` runs it before any other check
 - The checks can fail: `./build/cutest --negative`; one perturbation verbosely:
-  `./build/cutest --perturb BITS --pal` (bits in `Model.h`)
+  `./build/cutest --perturb BITS --pal` (bits in `Model.h`). The v0.2.1 checks have no
+  `Perturb` bit; v0.2.0's code is what fails them
 - The plugin's numbers against the stated ones, no GL: `./build/cutest --model`
-- Every check takes `--size WxH`; CI runs them at 320x180
+- Every check takes `--size WxH`; CI runs `--names --model` and the ten older rendered
+  checks at 320x180. **CI runs none of `--glstate`, `--clock`, `--construct`, the pipe
+  repeat or the Arena presets step**: only verify.sh does
 - CI's renderer, on this Mac: `CUTEST_RENDERER=software ./build/cutest --pal --size 320x180`
-  (Apple's software renderer, not repeatable at the last bit; verify.sh runs every check on it)
+  (Apple's software renderer, not repeatable at the last bit; verify.sh runs every physics
+  check on it, `--glstate` included)
 - No name over 16 characters, none duplicated: `./build/cutest --names`
 - No dead controls: `python3 tools/sweep.py` (`--size WxH`, `--jobs N`)
 - Render cost and the state held: `./build/cutest --bench`
 - What a host sees: `~/Projects/resolume/oxbow/build/oxbow probe build-universal/Colourunder.bundle`
+- The Arena presets are current: verify.sh's "Arena presets" step runs the kit's
+  `arena_presets.py build . --check` (kit path overridable with `ARENA_PRESETS_KIT`;
+  skipped loudly without the backend checkout)
+
+## Arena presets
+- SW Colourunder (`presets/arena/Video Effects/SW Colourunder/`) has six, all Arena-only
+  (there is no Preset control): Fresh SP, Rental Tape, EP Bootleg 3rd Gen, Bad Tracking,
+  NTSC Hue Wander, Chewed Tape No DOC. Ledger `CU01`
+  (`arena_presets_embed(colourunder_core … CU01)`).
+- **`presets/arena.json` is hand-written.** Edit it, then
+  `python3 ~/Projects/infrastructure/stoatworks-backend/resolume-presets/arena_presets.py build <repo>`
+  for `presets/arena/**.xml`, compiled in by `cmake/ArenaPresets.cmake`. Commit both:
+  the build only embeds the XML. Choices are by option NAME, looked up in
+  `presets/arena-schema.json`. Values are the sliders' (Head Switch 0..1 = 0-2 µs, Chroma
+  Delay 0..1 = 0-1 µs); Generation is the integer 1..5.
+- DOC does nothing unless Wear > 0; the hue wander needs NTSC and Chroma Noise up.
+- `keep`: Mix, Opacity. The About block is never carried.
+- `presets/arena-schema.json` is `arena_presets.py harvest <repo>` against a running
+  Arena; redo it when a control changes. `check` and `shots` need Arena restarted on
+  the new build.
+- `source/ArenaPresets.{h,cpp}` and `cmake/ArenaPresets.cmake` are vendored by the
+  kit's `sync.sh`; edit the master. The constructor calls `installBundled`, which
+  writes only inside Arena/Avenue, once per process, and never deletes: keep preset
+  names stable once shipped.
 
 ## Notes
 - **The deck, not the look.** `Model.{h,cpp}` holds the numbers and the CPU half in
@@ -97,6 +139,29 @@ tolerance.
 - **Time is seconds since the first frame, in double** (clamp's Clock). The tracking
   error is a pure function of it; the noise and the dropouts of the video frame index
   floor(t x 25) or floor(t x 29.97). Nothing on the GPU survives a frame.
+- **Repeat draws:** Resolume draws every instant 2+ times at one SetTime. First in
+  `Clock::Update`, before the vote, a step under `kRepeatSeconds` (0.0005; scaled by 1
+  until the unit is known) moves nothing, not the clock and not the vote's last time, for
+  up to `kMaxRepeats` (8) in a row; more is a stopped clock. `demo/model.js` carries the
+  same guard.
+- **The frame the unit settles on steps on the wall clock**, then the clock anchors to
+  host time; never a step across the two clocks (their difference is the host's origin,
+  which is anything).
+- **The wall clock's start is shared by the whole process** (a function-static
+  `steady_clock` reading): a second instance's wall clock doesn't start at 0. Tests play
+  it with `SetWallForTest`.
+- **`HostGLState` (`GLState.h`)** wraps InitGL, ProcessOpenGL and DeInitGL: framebuffers,
+  viewport, clear colour, colour mask, blend/depth/scissor/cull, program, VAO, array
+  buffer, units 0-2 and the active unit, pack/unpack buffers and pixel store saved on
+  entry and restored on every return; blend, depth, scissor and cull off, all channels
+  written, no pixel buffer bound for the passes. **A host's bound pixel-unpack buffer
+  made every frame fail.** The passes still need `hostViewport` set before the display
+  pass: the guard only puts it back on the way out.
+- **Never call `diag::init()` from a constructor** (Arena 7.29 instantiates the next
+  plugin while it deinitialises the last; a slow constructor loses the SDK's prototype).
+  The log opens on its first line, InitGL's, under the lock, with mkdir(2). Outside
+  Resolume the constructor touches no disk; inside, the first instance runs the preset
+  installer, whose logger (`presetLog`) calls `diag::init()` itself.
 - **Output alpha is 1 at Mix 1** (`mix( src.a, 1, Mix )`): a tape has no alpha. The input
   is recorded as handed over, not multiplied by alpha: the demo clips are already black
   where they are transparent.
@@ -112,16 +177,22 @@ tolerance.
 - FFGL id is `CU01`. Display name `SW Colourunder`.
 - Released v0.1.0 (2026-09-25): public repo, on the website, user guide, video
   `nwt7SoegUVM`. v0.2.0 adds the OpenFX build (`colourunder-ofx-<platform>.zip`).
+  v0.2.1 next: the Arena presets, the GL-state guard, the repeat guard and clock switch,
+  the quick constructor and `COLOURUNDER_LOG_DIR`; the OpenFX build unchanged in
+  behaviour.
   `StoatworksAbout.h` and `ATTRIBUTIONS.md` are GENERATED
   (stoatworks-backend `sync-about.py` / `sync-attributions.py`): do not hand-edit them.
 
 ## Not done yet
-- Never loaded into Resolume on macOS. On Windows the fleet Arena gate passed 9/9 (llvmpipe).
+- **In Resolume on macOS, only driven through REST**: v0.2.1 loaded in Arena 7.29, all
+  six presets listed and recalled exactly (`arena_presets.py check`) and drawn as stills
+  (`shots`), never checked moving. On Windows v0.1.0 passed the fleet Arena gate 9/9
+  (llvmpipe). v0.2.1 on Windows: WINDOWS_PENDING.
 - The OpenFX build has never been loaded into Vegas, Nuke or Natron. Resolve: only as a
   Fusion tool on macOS (within 1/255 of ofxprobe at 24 fps; AGENTS.md, "In Resolve").
   Otherwise only ofxprobe (Filter context). Windows: never rendered in a host. Linux: CI's
   Rocky 8 dlopen only.
-- No presets.
+- No Preset control (the six presets are Arena-only).
 
 ## Browser demo
 
@@ -140,12 +211,23 @@ place to edit.
   (verify.sh runs it): it compiles the plugin's own code under a recorder and compares
   every declaration, LineData float and uniform with the port. A renamed marker it cuts
   on (`enum ParamID`, the anonymous namespace, `Colourunder::Colourunder()`,
-  `ProcessOpenGL`, `DeInitGL`) breaks it loudly.
+  `ProcessOpenGL`, `DeInitGL`) breaks it loudly. `demo/tools/refport.cpp` stubs what the
+  recorder doesn't model (from v0.2.1 `HostGLState`, `installBundled` and `presetLog`):
+  anything new the constructor or ProcessOpenGL reaches needs a stub there too. The
+  clock scenarios include an instant drawn again, a step under 0.5 ms and a stopped host
+  clock (13 scenarios, 616 frames).
 - Verify a deploy **by content**:
   `curl -s 'https://colourunder-demo.stoatworks-labs.com/?cb=1' | grep -o '<title>[^<]*'`.
 
 ## Diagnostics
 
 `source/Diag.{h,cpp}` — log file only, no crash handler (this runs inside Resolume).
+The folder (mkdir(2), a component at a time, never a shell) and the file are made on the
+first line logged, under the lock, never by the constructor itself (inside Resolume the
+preset installer's line, logged during the first construction, can be that first line).
+`COLOURUNDER_LOG_DIR`
+overrides the folder and is read at that first line (before v0.2.1 it was
+`FILAMENT_LOG_DIR`, a slip from the plugin this was made from).
 
-    ~/Library/Logs/colourunder/colourunder.YYYY-MM-DD.log
+    ~/Library/Logs/colourunder/colourunder.YYYY-MM-DD.log        (macOS)
+    %LOCALAPPDATA%\colourunder\logs\colourunder.YYYY-MM-DD.log   (Windows)

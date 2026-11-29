@@ -17,9 +17,9 @@ repeated dropouts are just what that recorder does.
 has left the vertical interval. Rendered by the offline harness rather than captured from
 Resolume.*
 
-> **Before you rely on this:** it's at **v0.2.0**, which added the OpenFX build, and still early
-> days. The deck is measured rather than taken on trust, by a harness that drives the real plugin
-> class and reads each claim back out of the picture it renders, at 320 × 180, 960 × 540 and
+> **Before you rely on this:** this is **v0.2.1**, and it's still early days. The deck is
+> measured rather than taken on trust, by a harness that drives the real plugin class and reads
+> each claim back out of the picture it renders, at 320 × 180, 960 × 540 and
 > 1280 × 720 and again on Apple's software renderer. It shows that:
 >
 > - chroma's response falls to half at 0.50000 MHz (39 lines) on PAL and NTSC, and luma's at
@@ -39,16 +39,18 @@ Resolume.*
 > several of the format's numbers are weakly sourced or unsourced: Where the numbers come from
 > says which.
 >
-> On macOS the Resolume build has **never been loaded into Resolume**; the one FFGL host it's
-> run in there is the fleet's own test host, `oxbow`. The OpenFX build has run in DaVinci Resolve
-> there, as a Fusion tool (see [OpenFX](#openfx-resolve-vegas-nuke-natron)). On Windows it has
-> been loaded into Resolume: a build of this source loads, registers and renders in Resolume
-> Arena 7.27.1 on software rendering (win-lab, Mesa llvmpipe, no GPU), with all 16 host controls
-> matching what the plugin declares, in the fleet's Arena gate (9 of 9 checks). The gate's
-> picture is a still, and the tape noise and dropouts change every frame, so the picture never
-> stands still: Opacity, Mix, Generation and Chroma Delay read as moving it, and the other seven
-> controls came back inconclusive against that noise floor rather than dead. Software rendering
-> says nothing about a GPU or about speed. Try it on a spare layer before you put it in a show.
+> On macOS, Resolume has only driven v0.2.1 through Arena's REST API: it loads in Arena 7.29,
+> and its six presets are listed, each recalls exactly, and each was drawn there as a still on
+> a test picture, never watched moving. The fleet's own test host, `oxbow`, has run it too. The
+> OpenFX build has run in DaVinci Resolve there, as a Fusion tool (see
+> [OpenFX](#openfx-resolve-vegas-nuke-natron)). On Windows, a build of v0.1.0 loads, registers
+> and renders in Resolume Arena 7.27.1 on software rendering (win-lab, Mesa llvmpipe, no GPU),
+> with all 16 host controls matching what the plugin declares, in the fleet's Arena gate (9 of 9
+> checks). The gate's picture is a still, and the tape noise and dropouts change every frame, so
+> the picture never stands still: Opacity, Mix, Generation and Chroma Delay read as moving it,
+> and the other seven controls came back inconclusive against that noise floor rather than dead.
+> Software rendering says nothing about a GPU or about speed. v0.2.1 on Windows:
+> WINDOWS_PENDING. Try it on a spare layer before you put it in a show.
 >
 > This codebase was created with AI assistance, directed and reviewed by a human author.
 
@@ -132,7 +134,7 @@ everything in this plugin comes from:
 | FM luma: noise rising with frequency, then de-emphasis | fine horizontal luma noise, more at LP and EP |
 | a playback phase error, per line, smooth down the field | **NTSC: the hue wanders. PAL: the alternating V axis and the 1H average turn it into desaturation** |
 | the 1H comb (NTSC's crosstalk canceller, PAL's delay line) | chroma's vertical resolution halved, on both standards |
-| two heads, switching 6.5 H before vertical sync | **the bottom lines tear sideways**, with a switching transient across them |
+| two heads, switching 6.5 H before vertical sync | **the bottom lines tear sideways**, with a switching transient on the line the switch falls on |
 | the head's path against the recorded track | **a noise bar** where it reads the wrong track; it rests in the vertical interval and walks up the picture as the tracking error drifts |
 | missing oxide | a white streak, or with **DOC** the same stretch of the line 1H before, repeated |
 | a copy of a copy | the whole chain again: colour at 0.35 MHz after two generations, the delay twice, the noise added again |
@@ -210,8 +212,10 @@ walks.
 
 **Head Switch** — the head-to-head time-base step, 0 to 2 µs. The deck switches heads 6.5 lines
 before each field's vertical sync; the new head's timing isn't the old one's, so the lines after
-the switch jump sideways by this much and the TV's AFC pulls them back over about 12 lines. A 2 µs
-switching transient crosses those lines at any setting. The switch lands 4.0 lines before the end
+the switch jump sideways by this much and the TV's AFC pulls them back over about 12 lines. On the
+line the switch falls on, a 2 µs switching transient (a burst of noise, the colour gone) starts at
+the switch instant. It's at full strength from about 0.67 up and fainter below that, and at 0
+there's no step and no transient. The switch lands 4.0 lines before the end
 of a PAL field's active picture and 3.5 on NTSC, so on NTSC it cuts a line in half, 22.38 µs in.
 The default 0.45 is 0.9 µs. The torn lines are only the last four of each field, under 1 % of
 the picture's height (about 7 pixels of a 1080-line composition), so at full frame the tear is a
@@ -248,6 +252,44 @@ down the field: NTSC turns it into hue, PAL into desaturation.
 
 **Mix** — back to the clip. At 1 the output is fully opaque; below 1 the output's alpha moves back
 toward the clip's.
+
+---
+
+## Presets in Resolume's preset menu
+
+From v0.2.1, Resolume's own preset menu, the dropdown at the top of the effect's panel, has six
+presets for SW Colourunder. Colourunder has no Preset control of its own, so all six are
+Arena-only. Each sets all nine deck controls: **Standard**, **Speed**, **Tracking**, **Head
+Switch**, **Wear**, **Generation**, **DOC**, **Chroma Delay** and **Chroma Noise**.
+
+- **Fresh SP**: a first-generation PAL SP recording, light wear. Tracking 0, so the bar stays in
+  the vertical interval; a 0.5 µs head-switch step (Head Switch 0.25); Wear 0.1; the colour
+  0.45 µs late with light noise (Chroma Noise 0.2). The cleanest of the six.
+- **Rental Tape**: PAL LP, second generation, worn (Wear 0.6), with more chroma delay (0.6 µs,
+  so 1.2 µs over the two generations) and more colour noise (0.6), and a 1 µs step.
+- **EP Bootleg 3rd Gen**: NTSC EP, third generation: heavy colour noise (0.8) and 0.8 µs of delay
+  a generation, a 1.4 µs step, Wear 0.5. On NTSC the phase error turns hue, so the colour
+  wanders as well as smearing.
+- **Bad Tracking**: PAL LP with Tracking at 0.7, so the noise bar has left the vertical interval
+  and walks as the error drifts. Wear 0.4, a 1.2 µs step.
+- **NTSC Hue Wander**: NTSC SP with Chroma Noise at full, so the hue wanders in bands down the
+  picture. It shows best on flat colour.
+- **Chewed Tape No DOC**: PAL LP at full Wear with DOC off, so every dropout shows as a white
+  streak instead of being covered from the line before.
+
+`presets/arena.json`, in the source, has the exact names and values; the Deck, Tape and Colour
+sections above say what each value does. Head Switch 0 to 1 is a 0 to 2 µs step and Chroma Delay
+0 to 1 is 0 to 1 µs; Generation runs 1 to 5. Two things follow from the recorder: **DOC** does
+nothing unless Wear is above 0, because there are no dropouts to compensate, and the hue wander
+needs **NTSC** with Chroma Noise up, because PAL turns the same phase error into paler colour.
+
+There's nothing to install. The first time Arena or Avenue loads Colourunder, it writes them into
+`Documents/Resolume Arena/Presets/Video Effects/SW Colourunder/` (Avenue's own folders in Avenue)
+before Resolume reads that folder, so they're there on the first launch. Loaded anywhere but
+Resolume, it writes nothing. They leave **Mix** and Arena's own Opacity alone. Colourunder only
+replaces a preset it wrote and you haven't changed: edit one and yours stays, delete one and it
+stays gone. Delete the whole `SW Colourunder` folder to get them all back, or set the environment
+variable `STOATWORKS_ARENA_PRESETS=off` to stop it writing anything.
 
 ---
 
@@ -295,6 +337,26 @@ Catmull-Rom filter and displaced by that line's time-base error.
   trigonometry. Time is seconds since the first frame, in double, so the tracking drift is the same
   at any frame rate.
 
+### In Resolume
+
+For the first few frames after it loads, the plugin runs the tape on its own steady clock while it
+works out whether the host counts time in seconds or milliseconds, then it switches to the host's.
+From v0.2.1 the frame it switches on takes an ordinary step, so there's no jump in the tape's
+timing. Before, that frame stepped by the wrong amount: 2 ms at 60 fps, or 0.3 s on a host whose
+clock started just before the plugin's.
+
+Resolume draws each frame more than once, for its output, its preview and its thumbnails, at the
+same time. From v0.2.1 only the first draw of a moment moves the tape; the others show the same
+frame. Before, while the plugin was still on its own clock, each extra draw moved the tape on a
+little, so it jittered in the first moments after a clip started and the preview and the output
+could show different noise.
+
+From v0.2.1 the plugin also gives Resolume's graphics state back exactly as it found it, after
+every frame, so effects and layers drawn after it aren't disturbed, and Resolume's own blend,
+scissor or colour-mask settings can't spoil its passes. Before, a frame left Resolume with no
+shader program and three texture units emptied, and a pixel-upload buffer left bound by the host
+made every frame fail.
+
 ---
 
 ## Performance
@@ -309,8 +371,9 @@ with other work:
 | 3840 × 2160 | 1.42 | 4.10 | 76 MB |
 
 4K costs little more than 1080p because the signal chain runs on a line raster of at most 1024
-samples by 576 lines, whatever the composition's size. Nothing was timed inside Resolume, and
-nothing was timed on Windows.
+samples by 576 lines, whatever the composition's size. v0.2.1 at the defaults measured 0.50, 0.96
+and 1.44 ms on the same machine. Nothing was timed inside Resolume, and nothing was timed on
+Windows.
 
 The OpenFX build renders on the CPU instead, measured the same way on the same machine:
 
@@ -346,7 +409,22 @@ lines across the picture), and a small composition has fewer host pixels than th
 
 **The bottom few lines are always disturbed.** That's the head switch, 6.5 lines before vertical
 sync, and the noise flank of a tracking bar resting in the vertical interval. Head Switch 0 removes
-the step; the 2 µs switching transient stays.
+the step and the 2 µs switching transient with it; the noise flank stays, as it does on a real,
+well-tracked VHS.
+
+**The tape jitters just after a clip starts, or the preview and the output show different
+noise.** From v0.2.1 they shouldn't. Resolume draws the same moment again for the preview, the
+output and a thumbnail, and in the first few frames each of those used to move the tape. If you
+still see it, it's a bug worth reporting, with the host and version.
+
+**Layers or effects drawn after Colourunder look wrong.** From v0.2.1 they shouldn't: the plugin
+hands Resolume's graphics state back as it found it after every frame. If you still see it, report
+it with the host, its version and the composition's layout.
+
+**Resolume stalls for a moment when you add the effect.** From v0.2.1 it shouldn't. Creating the
+effect used to run a shell command to make the log folder, a few milliseconds' work, and now takes
+microseconds. The first time in each Resolume session it also checks its presets, and writes them
+if they need it.
 
 **SW Colourunder isn't in the effects browser.** Check the folder under Installing, and that
 Resolume was restarted.
@@ -358,6 +436,11 @@ actual message is in the log:
 macOS    ~/Library/Logs/colourunder/colourunder.YYYY-MM-DD.log
 Windows  %LOCALAPPDATA%\colourunder\logs\colourunder.YYYY-MM-DD.log
 ```
+
+From v0.2.1 the folder and the file are made when the plugin writes its first line, not before. To
+put the log somewhere else, set the environment variable `COLOURUNDER_LOG_DIR` to a folder; it's
+read when that first line is written. Before v0.2.1 the variable was `FILAMENT_LOG_DIR`, a slip from
+the plugin Colourunder was made from.
 
 ---
 
@@ -374,12 +457,15 @@ Windows  %LOCALAPPDATA%\colourunder\logs\colourunder.YYYY-MM-DD.log
 - **The tracking bar's core is a fixed ~19 lines** once on screen. What grows with the error is how
   much of it has left the vertical interval, not its own width.
 - **The drift rate is fixed** (knots 1.7 s apart), and not tempo-synced.
-- **Never loaded into Resolume on macOS.** Everything numeric was compiled, rendered and measured
-  offline against the real plugin class in a headless CGL context, plus an `oxbow` load.
+- **In Resolume, only driven through Arena's REST API.** On macOS, v0.2.1 loads in Arena 7.29
+  and its six presets are listed, recalled exactly and drawn as stills on a test picture; nobody
+  has watched it moving in Arena's window. Everything numeric was compiled, rendered and measured
+  offline against the real plugin class in a headless CGL context, plus an `oxbow` load, and the
+  v0.2.1 fixes are proven there, not in Resolume. v0.2.1 on Windows: WINDOWS_PENDING.
 - **Never seen on camera footage**, only on Resolume's bundled CG loops and generated bars.
 - **Only ever run on an Apple M4 Max**, although the macOS build contains an Intel slice. On
   Windows, see the note at the top of this guide.
-- **No presets.**
+- **No Preset control**: the six presets are only in Resolume's own menu.
 - **The OpenFX build has never been loaded into Vegas, Nuke or Natron**, and into DaVinci
   Resolve only as a Fusion tool; beyond that, only into the fleet's own OpenFX test host. All of
   it on macOS. The Windows and Linux OpenFX builds are compiled by CI; the Linux one is
