@@ -50,7 +50,7 @@ Resolume.*
 > the picture never stands still: Opacity, Mix, Generation and Chroma Delay read as moving it,
 > and the other seven controls came back inconclusive against that noise floor rather than dead.
 > Software rendering says nothing about a GPU or about speed. v0.2.1 on Windows:
-> WINDOWS_PENDING. Try it on a spare layer before you put it in a show.
+> Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none. Try it on a spare layer before you put it in a show.
 >
 > This codebase was created with AI assistance, directed and reviewed by a human author.
 
@@ -461,7 +461,7 @@ the plugin Colourunder was made from.
   and its six presets are listed, recalled exactly and drawn as stills on a test picture; nobody
   has watched it moving in Arena's window. Everything numeric was compiled, rendered and measured
   offline against the real plugin class in a headless CGL context, plus an `oxbow` load, and the
-  v0.2.1 fixes are proven there, not in Resolume. v0.2.1 on Windows: WINDOWS_PENDING.
+  v0.2.1 fixes are proven there, not in Resolume. v0.2.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none.
 - **Never seen on camera footage**, only on Resolume's bundled CG loops and generated bars.
 - **Only ever run on an Apple M4 Max**, although the macOS build contains an Intel slice. On
   Windows, see the note at the top of this guide.

@@ -13,7 +13,7 @@
 > prove each check can fail. In Resolume on macOS it's only been driven through Arena's REST
 > API: v0.2.1 loads in Arena 7.29, and its six presets are listed, recalled exactly and drawn
 > there as stills on a test picture, never watched moving. On Windows v0.1.0 passed the fleet
-> Arena gate; v0.2.1 on Windows: WINDOWS_PENDING. On macOS it's also loaded by
+> Arena gate; v0.2.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none. On macOS it's also loaded by
 > [oxbow](https://github.com/stoatworks-labs/oxbow), which is a real FFGL host but isn't
 > Resolume. The OpenFX build runs the same per-frame C++ and a line-for-line C++ mirror of
 > the shaders, and agrees with the GPU to 7e-7 on every pixel compared (never more than one
@@ -376,7 +376,7 @@ machine: 0.499, 0.955 and 1.443 ms, the state held unchanged.
 
 ### In Resolume on Windows
 
-v0.2.1 on Windows: WINDOWS_PENDING.
+v0.2.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none.
 
 A build of v0.1.0 (release.yml on c30a11b) loads, registers and renders in Resolume
 Arena 7.27.1 on win-lab (software rendering, Mesa llvmpipe, no GPU): the fleet's Arena gate

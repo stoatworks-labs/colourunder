@@ -187,7 +187,7 @@ tolerance.
 - **In Resolume on macOS, only driven through REST**: v0.2.1 loaded in Arena 7.29, all
   six presets listed and recalled exactly (`arena_presets.py check`) and drawn as stills
   (`shots`), never checked moving. On Windows v0.1.0 passed the fleet Arena gate 9/9
-  (llvmpipe). v0.2.1 on Windows: WINDOWS_PENDING.
+  (llvmpipe). v0.2.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none.
 - The OpenFX build has never been loaded into Vegas, Nuke or Natron. Resolve: only as a
   Fusion tool on macOS (within 1/255 of ofxprobe at 24 fps; AGENTS.md, "In Resolve").
   Otherwise only ofxprobe (Filter context). Windows: never rendered in a host. Linux: CI's

@@ -29,7 +29,7 @@ Released at **v0.1.0** (2026-09-25); **v0.2.0** added the OpenFX build. **v0.2.1
 adds six Arena-native presets (see "Arena-native presets") and the fixes under
 "Resolume's habits, found for v0.2.1" in the traps; the OpenFX build is unchanged in
 behaviour. On macOS Resolume has only driven it through its REST API (the presets);
-v0.2.1 on Windows: WINDOWS_PENDING.
+v0.2.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none.
 
 ---
 
@@ -546,7 +546,7 @@ and its "Arena presets" step included.
   in Arena. Everything else was measured offline against the real plugin class in a
   headless CGL context, and loaded by oxbow, which is a real FFGL host and is not
   Resolume. On Windows v0.1.0 passed the fleet Arena gate 9/9 (see Release, below); v0.2.1
-  on Windows: WINDOWS_PENDING.
+  on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none.
 - **CI runs none of v0.2.1's checks.** `ci.yml` runs `--names --model` and the ten older
   rendered checks at 320x180; `--glstate`, `--clock`, `--construct`, the pipe repeat and the
   Arena presets step run only in `tools/verify.sh`.
