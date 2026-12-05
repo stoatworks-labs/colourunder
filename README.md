@@ -37,16 +37,16 @@ Resolume. Resolume's bundled demo clip IntoTheGlow_02 at the defaults, with Trac
 
 ## Download
 
-**[v0.2.0](https://github.com/stoatworks-labs/colourunder/releases/tag/v0.2.0)** — prebuilt for macOS, Windows and Linux. Pick your platform:
+**[v0.2.1](https://github.com/stoatworks-labs/colourunder/releases/tag/v0.2.1)** — prebuilt for macOS, Windows and Linux. Pick your platform:
 
 <details>
 <summary><b>macOS</b> — Universal (Apple Silicon + Intel)</summary>
 
 | Build | Download | Size |
 | --- | --- | --- |
-| Universal (Apple Silicon + Intel) · .dmg disk image | [`colourunder-0.2.0-macos-universal.dmg`](https://github.com/stoatworks-labs/colourunder/releases/download/v0.2.0/colourunder-0.2.0-macos-universal.dmg) | 255 KB |
-| Universal (Apple Silicon + Intel) · .zip archive | [`colourunder-macos-universal.zip`](https://github.com/stoatworks-labs/colourunder/releases/latest/download/colourunder-macos-universal.zip) | 211 KB |
-| Universal (Apple Silicon + Intel) · .zip archive (OpenFX — Resolve, Vegas, Nuke) | [`colourunder-ofx-macos-universal.zip`](https://github.com/stoatworks-labs/colourunder/releases/latest/download/colourunder-ofx-macos-universal.zip) | 280 KB |
+| Universal (Apple Silicon + Intel) · .dmg disk image | [`colourunder-0.2.1-macos-universal.dmg`](https://github.com/stoatworks-labs/colourunder/releases/download/v0.2.1/colourunder-0.2.1-macos-universal.dmg) | 299 KB |
+| Universal (Apple Silicon + Intel) · .zip archive | [`colourunder-macos-universal.zip`](https://github.com/stoatworks-labs/colourunder/releases/latest/download/colourunder-macos-universal.zip) | 248 KB |
+| Universal (Apple Silicon + Intel) · .zip archive (OpenFX — Resolve, Vegas, Nuke) | [`colourunder-ofx-macos-universal.zip`](https://github.com/stoatworks-labs/colourunder/releases/latest/download/colourunder-ofx-macos-universal.zip) | 272 KB |
 
 </details>
 
@@ -55,9 +55,9 @@ Resolume. Resolume's bundled demo clip IntoTheGlow_02 at the defaults, with Trac
 
 | Build | Download | Size |
 | --- | --- | --- |
-| x64 · .exe installer | [`colourunder-0.2.0-windows-x86_64-setup.exe`](https://github.com/stoatworks-labs/colourunder/releases/download/v0.2.0/colourunder-0.2.0-windows-x86_64-setup.exe) | 228 KB |
-| x64 · .zip archive | [`colourunder-windows-x86_64.zip`](https://github.com/stoatworks-labs/colourunder/releases/latest/download/colourunder-windows-x86_64.zip) | 118 KB |
-| x64 · .zip archive (OpenFX — Resolve, Vegas, Nuke) | [`colourunder-ofx-windows-x86_64.zip`](https://github.com/stoatworks-labs/colourunder/releases/latest/download/colourunder-ofx-windows-x86_64.zip) | 82 KB |
+| x64 · .exe installer | [`colourunder-0.2.1-windows-x86_64-setup.exe`](https://github.com/stoatworks-labs/colourunder/releases/download/v0.2.1/colourunder-0.2.1-windows-x86_64-setup.exe) | 273 KB |
+| x64 · .zip archive | [`colourunder-windows-x86_64.zip`](https://github.com/stoatworks-labs/colourunder/releases/latest/download/colourunder-windows-x86_64.zip) | 143 KB |
+| x64 · .zip archive (OpenFX — Resolve, Vegas, Nuke) | [`colourunder-ofx-windows-x86_64.zip`](https://github.com/stoatworks-labs/colourunder/releases/latest/download/colourunder-ofx-windows-x86_64.zip) | 81 KB |
 
 </details>
 
